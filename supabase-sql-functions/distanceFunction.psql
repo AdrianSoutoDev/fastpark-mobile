@@ -1,0 +1,29 @@
+create or replace function distance(current_latitude float8, current_longitude float8, perimeter integer)
+returns setof free_parkings
+language plpgsql
+as $$ 
+
+declare
+  dLat1 float8 = current_latitude * (PI() / 180.0);
+  dLon1 float8 = current_longitude * (PI() / 180.0);
+  
+begin
+return query 
+select *
+from free_parkings as fp
+where (
+        6376500 * 2 * ATAN2(
+                SQRT(
+                    POWER( SIN( (dLat1 - (fp.latitude * (PI() / 180.0))) / 2.0 ), 2)   
+                    + ( COS(dLat1) * COS(fp.latitude * (PI() / 180.0)) )
+                    * POWER( SIN( (dLon1 - (fp.longitude * (PI() / 180.0))) / 2 ) , 2 )
+                ),
+                SQRT( 1.0 - (
+                    POWER( SIN( (dLat1 - (fp.latitude * (PI() / 180.0))) / 2.0 ), 2)   
+                    + ( COS(dLat1) * COS(fp.latitude * (PI() / 180.0)) )
+                    * POWER( SIN( (dLon1 - (fp.longitude * (PI() / 180.0))) / 2 ) , 2 )
+                    ) )
+                )
+    ) < perimeter;
+    end;
+$$;

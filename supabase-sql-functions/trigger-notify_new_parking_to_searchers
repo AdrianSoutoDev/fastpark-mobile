@@ -1,0 +1,42 @@
+CREATE OR REPLACE FUNCTION public.trigger_edge_function()
+RETURNS TRIGGER AS $$
+DECLARE
+    base_url TEXT;
+    service_key TEXT;
+    request_url TEXT;
+    auth_header jsonb;
+    data jsonb;
+BEGIN
+
+    SELECT decrypted_secret
+    INTO base_url
+    FROM vault.decrypted_secrets
+    WHERE name = 'supabase_functions_base_url';
+
+    SELECT decrypted_secret
+    INTO service_key
+    FROM vault.decrypted_secrets
+    WHERE name = 'service_role_key';
+
+    request_url := base_url + '/functions/v1/notify-searchers-in-range';
+    auth_header := '{"Content-type":"application/json","Authorization":"Bearer ' || service_key || '"}';
+    data :=  '{"latitude":' + NEW.latitude + '"longitude":' + NEW.longitude + '}';
+
+    select supabase_functions.http_request(
+        request_url,
+        'POST',
+        auth_header,
+        data,
+        '1000'
+    );
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = supabase_functions, extensions, public, pg_temp;
+
+CREATE OR REPLACE TRIGGER notify_new_parking_to_searchers
+AFTER INSERT ON public.free_parkings
+FOR EACH ROW
+EXECUTE FUNCTION public.trigger_edge_function();

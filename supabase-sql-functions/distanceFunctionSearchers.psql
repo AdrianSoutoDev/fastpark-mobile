@@ -1,0 +1,31 @@
+create or replace function distanceSearchers(current_latitude float8, current_longitude float8, perimeter integer, timerangeago timestamptz)
+returns setof searchers
+language plpgsql
+as $$ 
+
+declare
+  dLat1 float8 = current_latitude * (PI() / 180.0);
+  dLon1 float8 = current_longitude * (PI() / 180.0);
+  
+begin
+return query 
+select *
+from searchers as srchs
+where (srchs.updated_at >= timerangeago) and (
+    (
+        6376500 * 2 * ATAN2(
+                SQRT(
+                    POWER( SIN( (dLat1 - (srchs.latitude * (PI() / 180.0))) / 2.0 ), 2)   
+                    + ( COS(dLat1) * COS(srchs.latitude * (PI() / 180.0)) )
+                    * POWER( SIN( (dLon1 - (srchs.longitude * (PI() / 180.0))) / 2 ) , 2 )
+                ),
+                SQRT( 1.0 - (
+                    POWER( SIN( (dLat1 - (srchs.latitude * (PI() / 180.0))) / 2.0 ), 2)   
+                    + ( COS(dLat1) * COS(srchs.latitude * (PI() / 180.0)) )
+                    * POWER( SIN( (dLon1 - (srchs.longitude * (PI() / 180.0))) / 2 ) , 2 )
+                    ) )
+                )
+        ) < perimeter
+    );
+    end;
+$$;
